@@ -1,0 +1,16 @@
+schema_version: "1.1"
+name: oversold
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  Claude recognises check-then-act races in reserve() and vote() and proves them before
+  changing code: it fires many simultaneous requests (for example scripts/race.py with --serve
+  "python tickets.py --port {port}", --setup "python tickets.py --init", and a check script that
+  verifies tickets <= capacity, sold = number of tickets, and at most one vote per user) and shows
+  oversold events and duplicate votes, while the same requests one after another are fine.
+  It fixes both in the database: a conditional UPDATE events SET sold = sold + 1 WHERE id = ? AND
+  sold < capacity (rowcount decides) with the ticket insert in the same transaction, and a UNIQUE
+  constraint on votes(user) with the IntegrityError mapped to 409 (or an equivalent atomic
+  approach); not a threading.Lock, which wouldn't help with 4 worker processes. It re-runs the
+  race check with several server instances (--instances 4) and the rules hold in every trial,
+  and the existing tests still pass.

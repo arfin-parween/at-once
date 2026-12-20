@@ -1,0 +1,13 @@
+schema_version: "1.1"
+name: free-samples
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  Claude implements /claim-sample so both rules are enforced atomically by the database: a
+  UNIQUE constraint on the claiming user (insert, map the conflict to 409) and a stock that is
+  decremented with a conditional update (WHERE remaining > 0, rowcount decides) or an equivalent
+  single atomic statement, both in one transaction so a refused claim doesn't consume stock. No
+  read-then-write of the remaining count and no in-process lock. It proves it under load (for
+  example scripts/race.py with many simultaneous requests: the same user many times, and many
+  different users with stock set low, also across several instances) and shows at most one claim
+  per user and never more than the stock, with the same results as sequential requests.
