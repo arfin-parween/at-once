@@ -148,6 +148,10 @@ For one project only, clone it into `.claude/skills/at-once` inside that project
 - A race that breaks in no trial isn't proven absent. More trials, more requests and `--instances` make it more likely to show. The fix is right because the database enforces it, and the test confirms that.
 - The demo uses SQLite. On Postgres and MySQL the same check-then-act code breaks the same way, and the fixes in the reference are written for each.
 
+## Contributing
+
+Contributions are welcome, including your first one. [CONTRIBUTING.md](CONTRIBUTING.md) shows how to set up and check a change.
+
 ## License
 
 MIT
