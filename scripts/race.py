@@ -25,6 +25,7 @@ import os
 import re
 import shlex
 import socket
+import signal
 import subprocess
 import sys
 import threading
@@ -45,8 +46,30 @@ def free_port():
     return p
 
 
+def run_shell(cmd, timeout, **kw):
+    """Like subprocess.run(cmd, shell=True), but a timeout also ends the program, not only the shell that started it."""
+    kw.setdefault("stdout", subprocess.PIPE)
+    kw.setdefault("stderr", subprocess.PIPE)
+    p = subprocess.Popen(cmd, shell=True, stdin=subprocess.DEVNULL, start_new_session=True, **kw)
+    try:
+        out, err = p.communicate(timeout=timeout)
+    except BaseException as e:
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        else:
+            try:
+                os.killpg(p.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        out, err = p.communicate()
+        if isinstance(e, subprocess.TimeoutExpired):
+            raise subprocess.TimeoutExpired(cmd, timeout, out, err) from None
+        raise
+    return subprocess.CompletedProcess(cmd, p.returncode, out, err)
+
+
 def run(cmd, timeout=120):
-    p = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=timeout)
+    p = run_shell(cmd, text=True, timeout=timeout)
     return p.returncode, (p.stdout + p.stderr).strip()
 
 
@@ -114,7 +137,7 @@ class Cmd:
         return fill(self.a.cmd, i, self.port)
 
     def fire(self, cmd):
-        p = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=self.a.timeout)
+        p = run_shell(cmd, text=True, timeout=self.a.timeout)
         return p.returncode == 0, f"exit {p.returncode}", (p.stdout + p.stderr).strip()[:200]
 
 
